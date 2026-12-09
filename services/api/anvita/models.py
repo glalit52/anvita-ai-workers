@@ -433,6 +433,20 @@ class Skill(Base, TimestampMixin):
     author: Mapped[str] = mapped_column(String(20), default="user")
 
 
+class Artifact(Base, TimestampMixin):
+    """A file produced by a run (report, spreadsheet, draft). Content is stored inline up to 10 MB."""
+
+    __tablename__ = "artifacts"
+    id: Mapped[uuid.UUID] = pk()
+    workspace_id: Mapped[uuid.UUID] = ws_fk()
+    run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), index=True)
+    kind: Mapped[str] = mapped_column(String(20))  # sheet | doc | pdf | chart | dashboard | app
+    title: Mapped[str] = mapped_column(String(300))
+    mime: Mapped[str] = mapped_column(String(120))
+    content: Mapped[bytes] = mapped_column(LargeBinary)
+    size: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
 # --------------------------------------------------------------------------------------------- job queue
 
 

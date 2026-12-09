@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     credits_per_mtok_in: int = 9000
     credits_per_mtok_out: int = 45000
 
+    # Run background jobs in the API process right after enqueue (development / tests).
+    inline_jobs: bool = True
     rate_limit_per_minute: int = 240
     auth_rate_limit_per_minute: int = 10
     signup_enabled: bool = True

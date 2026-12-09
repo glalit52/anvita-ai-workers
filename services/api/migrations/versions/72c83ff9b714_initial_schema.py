@@ -468,7 +468,12 @@ def upgrade() -> None:
     # ### end Alembic commands ###
 
     # ---- Row-level security: tenant tables only expose the current workspace's rows -------------------------
-    from anvita.models import TENANT_TABLES
+    # Frozen list: later migrations enable RLS on the tables they add.
+    TENANT_TABLES = [
+        "api_keys", "approvals", "audit_events", "chunks", "connections", "documents", "eval_cases",
+        "knowledge_bases", "memories", "messages", "notifications", "policies", "queue_items", "run_steps",
+        "runs", "skills", "threads", "triggers", "usage_events", "worker_versions", "workers",
+    ]
 
     for table in TENANT_TABLES:
         op.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
