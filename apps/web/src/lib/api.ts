@@ -178,3 +178,44 @@ export function clientId(prefix: string) {
   const bytes = crypto.getRandomValues(new Uint8Array(12));
   return `${prefix}-${Array.from(bytes, (b) => "0123456789abcdefghjkmnpqrstvwxyz"[b & 31]).join("")}`;
 }
+
+// ─── Anvita support sessions (platform staff) ─────────────────────────────────
+// A staff member with an approved support grant views the tenant's workspace read-only. Their own
+// session is set aside meanwhile and restored when they end the support session.
+
+const STAFF_KEY = "anvita-staff-session-v1";
+
+export interface SupportSessionInfo {
+  workspaceName: string;
+  expiresAt: string;
+}
+
+export function supportSession(): SupportSessionInfo | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(STAFF_KEY);
+    return raw ? (JSON.parse(raw) as { info: SupportSessionInfo }).info : null;
+  } catch {
+    return null;
+  }
+}
+
+export function startSupportSession(accessToken: string, workspaceId: string, info: SupportSessionInfo) {
+  const staff = session;
+  try {
+    localStorage.setItem(STAFF_KEY, JSON.stringify({ staff, info }));
+  } catch {
+    // without storage the staff member signs in again afterwards
+  }
+  setSession({ accessToken, refreshToken: "", workspaceId });
+}
+
+export function endSupportSession() {
+  try {
+    const raw = localStorage.getItem(STAFF_KEY);
+    localStorage.removeItem(STAFF_KEY);
+    setSession(raw ? ((JSON.parse(raw) as { staff: Session | null }).staff ?? null) : null);
+  } catch {
+    setSession(null);
+  }
+}

@@ -1,7 +1,9 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronsUpDown, CircleHelp, Plus, Sparkles } from "lucide-react";
+import { ChevronsUpDown, CircleHelp, Plus, ShieldCheck, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
+import { get, isLive, supportSession } from "@/lib/api";
 import { Logo } from "@/components/brand/logo";
 import { useApp, useSetting } from "@/lib/store";
 import { useT } from "@/lib/i18n";
@@ -133,6 +135,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         </div>
         <nav className="flex flex-col gap-0.5">
           <NavLink item={settingsNav} onNavigate={onNavigate} />
+          <StaffLink onNavigate={onNavigate} />
           <Link href="/help" onClick={onNavigate} className="flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13.5px] font-medium text-muted-foreground hover:bg-card hover:text-foreground">
             <CircleHelp className="size-[17px]" /> {t("nav.help")}
           </Link>
@@ -140,4 +143,14 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </div>
     </aside>
   );
+}
+
+/** Shown only to Anvita platform staff (the API answers 404 for everyone else). */
+function StaffLink({ onNavigate }: { onNavigate?: () => void }) {
+  const [staff, setStaff] = useState(false);
+  useEffect(() => {
+    if (isLive() && !supportSession()) get("/admin/me").then(() => setStaff(true), () => {});
+  }, []);
+  if (!staff) return null;
+  return <NavLink item={{ href: "/admin", tkey: "nav.admin", label: "Platform console", icon: ShieldCheck }} onNavigate={onNavigate} />;
 }

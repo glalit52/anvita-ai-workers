@@ -41,6 +41,9 @@ export function LiveSecurity() {
   const [ip, setIp] = useState("");
   const [ranges, setRanges] = useState(String(settings["security.ipRanges"] ?? ""));
   const [sessions, setSessions] = useState<Session[] | null>(null);
+  // Read after mount: the store is restored from this browser, so the server can't render it.
+  const [region, setRegion] = useState("");
+  useEffect(() => setRegion(useApp.getState().workspaceInfo?.region || "India (Mumbai)"), []);
   const reloadSessions = () => get<{ data: Session[] }>("/me/sessions").then((r) => setSessions(r.data), () => setSessions([]));
   useEffect(() => {
     get<{ security: { ip: string } }>("/me").then((m) => setIp(m.security.ip), () => {});
@@ -157,7 +160,7 @@ export function LiveSecurity() {
       <Card>
         <SettingRow title="Data residency" description="Conversations, memory, knowledge and run logs are stored and processed in this region">
           <Badge variant="primary" className="px-2 py-1 text-[12px]">
-            <Globe2 /> {useApp.getState().workspaceInfo?.region ?? "India (Mumbai)"}
+            <Globe2 /> {region}
           </Badge>
         </SettingRow>
         <SettingRow title="PII redaction in logs" description="Mask Aadhaar, PAN, phone numbers, card and bank details in run logs and the audit trail">

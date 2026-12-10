@@ -12,6 +12,7 @@ import { useApp, useSetting } from "@/lib/store";
 import { downloadFile } from "@/lib/download";
 import { isLive } from "@/lib/api";
 import { LiveSecurity } from "@/components/settings/security-policies";
+import { SupportAccess } from "@/components/settings/support-access";
 
 const sessions = [
   { id: "s1", device: "Chrome on macOS", where: "Mumbai, IN · 49.36.••.12", when: "Active now", current: true, icon: Laptop },
@@ -56,7 +57,10 @@ export default function SecurityPage() {
     <>
       <SectionHeader title="Security & SSO" description="Identity, data residency and compliance controls." />
       {isLive() ? (
-        <LiveSecurity />
+        <>
+          <LiveSecurity />
+          <SupportAccess />
+        </>
       ) : (
       <>
       <Card>
