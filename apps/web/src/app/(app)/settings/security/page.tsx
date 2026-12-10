@@ -13,6 +13,7 @@ import { downloadFile } from "@/lib/download";
 import { isLive } from "@/lib/api";
 import { LiveSecurity } from "@/components/settings/security-policies";
 import { SupportAccess } from "@/components/settings/support-access";
+import { ComplianceMode } from "@/components/settings/compliance-mode";
 
 const sessions = [
   { id: "s1", device: "Chrome on macOS", where: "Mumbai, IN · 49.36.••.12", when: "Active now", current: true, icon: Laptop },
@@ -59,6 +60,7 @@ export default function SecurityPage() {
       {isLive() ? (
         <>
           <LiveSecurity />
+          <ComplianceMode />
           <SupportAccess />
         </>
       ) : (
