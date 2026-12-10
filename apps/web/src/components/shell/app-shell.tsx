@@ -4,7 +4,9 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
 import { CommandPalette } from "./command-palette";
+import { ProductTour } from "./product-tour";
 import { ConfirmHost } from "@/components/ui/confirm";
+import { Banners } from "./banners";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -23,10 +25,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </Dialog.Portal>
       </Dialog.Root>
       <div className="flex min-w-0 flex-1 flex-col">
+        <Banners />
         <Topbar onMenu={() => setMobileOpen(true)} />
         <main className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">{children}</main>
       </div>
       <CommandPalette />
+      <ProductTour />
       <ConfirmHost />
     </div>
   );

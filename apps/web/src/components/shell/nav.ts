@@ -9,6 +9,7 @@ import {
   MessageSquare,
   Plug,
   Settings,
+  Store,
   Workflow,
   type LucideIcon,
 } from "lucide-react";
@@ -30,6 +31,7 @@ export const mainNav: NavItem[] = [
 ];
 
 export const buildNav: NavItem[] = [
+  { href: "/marketplace", tkey: "nav.marketplace", label: "Marketplace", icon: Store },
   { href: "/integrations", tkey: "nav.integrations", label: "Integrations", icon: Plug },
   { href: "/knowledge", tkey: "nav.knowledge", label: "Knowledge", icon: BookOpen },
   { href: "/memory", tkey: "nav.memory", label: "Memory & Skills", icon: Brain },
