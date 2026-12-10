@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { ChevronsUpDown, CircleHelp, Plus, ShieldCheck, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { get, isLive, supportSession } from "@/lib/api";
+import { useSuggestions } from "@/lib/suggestions";
 import { Logo } from "@/components/brand/logo";
 import { useApp, useSetting } from "@/lib/store";
 import { useT } from "@/lib/i18n";
@@ -124,15 +125,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </div>
 
       <div className="mt-auto flex flex-col gap-2">
-        <div className="rounded-xl border border-border bg-card p-3 shadow-sm">
-          <div className="flex items-center gap-2 text-[13px] font-medium">
-            <Sparkles className="size-4 text-saffron" /> {t("suggestions.card")}
-          </div>
-          <p className="mt-1 text-[12px] leading-snug text-muted-foreground">{t("suggestions.cardSub")}</p>
-          <Link href="/home#suggestions" onClick={onNavigate} className="mt-2 inline-block text-[12px] font-medium text-primary hover:underline">
-            {t("suggestions.review")}
-          </Link>
-        </div>
+        <SuggestionsCard onNavigate={onNavigate} />
         <nav className="flex flex-col gap-0.5">
           <NavLink item={settingsNav} onNavigate={onNavigate} />
           <StaffLink onNavigate={onNavigate} />
@@ -153,4 +146,28 @@ function StaffLink({ onNavigate }: { onNavigate?: () => void }) {
   }, []);
   if (!staff) return null;
   return <NavLink item={{ href: "/admin", tkey: "nav.admin", label: "Platform console", icon: ShieldCheck }} onNavigate={onNavigate} />;
+}
+
+/** "N automations suggested": live counts from the API; sample text in demo mode. */
+function SuggestionsCard({ onNavigate }: { onNavigate?: () => void }) {
+  const t = useT();
+  const items = useSuggestions((s) => s.items);
+  const load = useSuggestions((s) => s.load);
+  const [live, setLive] = useState(false);
+  useEffect(() => {
+    setLive(isLive());
+    void load();
+  }, [load]);
+  if (live && !items?.length) return null;
+  return (
+    <div className="rounded-xl border border-border bg-card p-3 shadow-sm" data-testid="suggestions-card">
+      <div className="flex items-center gap-2 text-[13px] font-medium">
+        <Sparkles className="size-4 text-saffron" /> {live ? `${items!.length} automation${items!.length === 1 ? "" : "s"} suggested` : t("suggestions.card")}
+      </div>
+      <p className="mt-1 text-[12px] leading-snug text-muted-foreground">{live ? "Anvita noticed requests your team keeps repeating." : t("suggestions.cardSub")}</p>
+      <Link href="/home#suggestions" onClick={onNavigate} className="mt-2 inline-block text-[12px] font-medium text-primary hover:underline">
+        {t("suggestions.review")}
+      </Link>
+    </div>
+  );
 }

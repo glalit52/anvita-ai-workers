@@ -13,7 +13,7 @@ import { SectionHeader, SettingRow } from "@/components/settings-section";
 import { Field } from "@/components/settings/field";
 import { useApp, useSetting } from "@/lib/store";
 import { downloadFile } from "@/lib/download";
-import { isLive } from "@/lib/api";
+import { get, isLive, patch } from "@/lib/api";
 import { checkout, useBillingInfo, type BillingInfo } from "@/lib/billing";
 import { BillingProfileCard, LiveInvoices, LivePlans } from "@/components/settings/live-billing";
 import { cn, formatCredits, sleep } from "@/lib/utils";
@@ -179,11 +179,22 @@ export default function BillingPage() {
   const log = useApp((s) => s.log);
   const [plan, setPlan] = useSetting<string>("billing.plan", "Business");
   const [payment, setPayment] = useSetting<string>("billing.payment", "UPI AutoPay · priya@okicici");
-  const [cap, setCap] = useSetting<string>("billing.cap", "220000");
-  const [ask, setAsk] = useSetting<string>("billing.askAbove", "2000");
+  // Live: limits the API enforces (0 = none). Demo: sample values.
+  const live = isLive();
+  const [capRaw, setCap] = useSetting<string>(live ? "billing.monthlyCap" : "billing.cap", live ? "0" : "220000");
+  const [askRaw, setAsk] = useSetting<string>(live ? "billing.runCap" : "billing.askAbove", live ? "0" : "2000");
+  const cap = String(capRaw);
+  const ask = String(askRaw);
+  const [monthUsed, setMonthUsed] = useState<number | null>(null);
+  useEffect(() => {
+    if (live) get<{ usedThisMonth: number }>("/billing/limits").then((r) => setMonthUsed(r.usedThisMonth), () => {});
+  }, [live]);
   const [alerts, setAlerts] = useSetting<boolean>("billing.alerts", true);
   const [capDraft, setCapDraft] = useState(cap);
   const [askDraft, setAskDraft] = useState(ask);
+  // The saved values can arrive after the page renders (live mode loads them from the API).
+  useEffect(() => setCapDraft(cap), [cap]);
+  useEffect(() => setAskDraft(ask), [ask]);
   const [topUp, setTopUp] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
   const pct = (used / total) * 100;
@@ -259,10 +270,16 @@ export default function BillingPage() {
 
       <h3 className="mb-3 mt-8 text-[15px] font-semibold">Budgets & alerts</h3>
       <Card>
-        <SettingRow title="Workspace monthly cap (credits)" description="Pause non-critical runs when reached; critical Workers can overdraft up to 10%">
+        <SettingRow
+          title={live ? "Monthly spend limit (credits)" : "Workspace monthly cap (credits)"}
+          description={live ? `New tasks are refused and running ones stop once this month's usage reaches the limit. 0 = no limit.${monthUsed !== null ? ` Used this month: ${formatCredits(monthUsed)}.` : ""}` : "Pause non-critical runs when reached; critical Workers can overdraft up to 10%"}
+        >
           <Input inputMode="numeric" value={capDraft} onChange={(e) => setCapDraft(e.target.value.replace(/\D/g, ""))} className="w-36" aria-label="Monthly cap" />
         </SettingRow>
-        <SettingRow title="Ask before expensive tasks (credits)" description="Anvita asks for confirmation when a single task is estimated above">
+        <SettingRow
+          title={live ? "Limit per task (credits)" : "Ask before expensive tasks (credits)"}
+          description={live ? "A single task or Worker run stops when it uses more than this. 0 = no limit." : "Anvita asks for confirmation when a single task is estimated above"}
+        >
           <Input inputMode="numeric" value={askDraft} onChange={(e) => setAskDraft(e.target.value.replace(/\D/g, ""))} className="w-36" aria-label="Ask above" />
         </SettingRow>
         <SettingRow title="Alerts" description="Notify owners at 50%, 80% and 100% of the monthly plan">
@@ -282,7 +299,17 @@ export default function BillingPage() {
           <Button
             size="sm"
             disabled={!dirty || !capDraft || !askDraft}
-            onClick={() => {
+            onClick={async () => {
+              if (live) {
+                try {
+                  const next = await patch<Record<string, string | number | boolean>>("/workspace/settings", { "billing.monthlyCap": Number(capDraft), "billing.runCap": Number(askDraft) });
+                  useApp.setState({ settings: next });
+                  toast.success("Spend limits saved");
+                } catch (e) {
+                  toast.error((e as Error).message);
+                }
+                return;
+              }
               setCap(capDraft);
               setAsk(askDraft);
               log("billing.budget_updated", `cap ${capDraft}, ask above ${askDraft}`);

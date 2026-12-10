@@ -55,7 +55,7 @@ function NewWorkerInner() {
   const params = useSearchParams();
   const router = useRouter();
   const [mode, setMode] = useState<Mode>((params.get("mode") as Mode) || "describe");
-  const [text, setText] = useState(params.get("from") === "suggestion" ? (suggestionText[params.get("s") ?? "1"] ?? suggestionText["1"]) : "");
+  const [text, setText] = useState(params.get("prompt") ? params.get("prompt")! : params.get("from") === "suggestion" ? (suggestionText[params.get("s") ?? "1"] ?? suggestionText["1"]) : "");
   const [building, setBuilding] = useState(-1);
   const [draft, setDraft] = useState<Worker | null>(null);
   const threads = useApp((s) => s.threads);

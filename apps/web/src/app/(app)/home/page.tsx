@@ -18,6 +18,7 @@ import { usageDaily } from "@/lib/mock/workspace";
 import { useEffect, useState } from "react";
 import { get, isLive } from "@/lib/api";
 import { formatCredits } from "@/lib/utils";
+import { useSuggestions } from "@/lib/suggestions";
 
 const quickPrompts = [
   "Compare last week's ad spend with HubSpot deals and make a PDF",
@@ -51,7 +52,15 @@ export default function HomePage() {
   const usage = useDailyRuns();
   const firstName = useApp((s) => s.profile.name.split(" ")[0]);
   const t = useT();
-  const visibleSuggestions = suggestions.filter((s) => !dismissed.includes(s.id));
+  const live = isLive();
+  const liveSuggestions = useSuggestions((s) => s.items);
+  const loadSuggestions = useSuggestions((s) => s.load);
+  const decide = useSuggestions((s) => s.decide);
+  useEffect(() => void loadSuggestions(), [loadSuggestions]);
+  // Live: what the API noticed in this workspace's chats. Demo: sample suggestions.
+  const visibleSuggestions = live
+    ? (liveSuggestions ?? []).map((s) => ({ id: s.id, title: s.title, evidence: s.evidence, apps: s.apps, saving: `${s.occurrences}× asked`, prompt: s.prompt }))
+    : suggestions.filter((s) => !dismissed.includes(s.id)).map((s) => ({ ...s, id: String(s.id), prompt: "" }));
   const openHandoffs = inbox.filter((c) => !inboxState[c.id]?.resolved);
 
   const ask = (text: string) => {
@@ -199,16 +208,30 @@ export default function HomePage() {
               <p className="mt-3 text-[14px] font-medium leading-snug">{s.title}</p>
               <p className="mt-1 flex-1 text-[12.5px] text-muted-foreground">{s.evidence}</p>
               <div className="mt-4 flex gap-2">
-                <Button asChild size="sm" className="flex-1">
-                  <Link href={`/workers/new?from=suggestion&s=${s.id}`}>
+                {live ? (
+                  <Button
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => {
+                      void decide(s.id, "accept").catch(() => {});
+                      router.push(`/workers/new?prompt=${encodeURIComponent(s.prompt)}`);
+                    }}
+                  >
                     <Sparkles /> {t("home.automate")}
-                  </Link>
-                </Button>
+                  </Button>
+                ) : (
+                  <Button asChild size="sm" className="flex-1">
+                    <Link href={`/workers/new?from=suggestion&s=${s.id}`}>
+                      <Sparkles /> {t("home.automate")}
+                    </Link>
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant="ghost"
                   onClick={() => {
-                    dismiss(s.id);
+                    if (live) void decide(s.id, "dismiss").catch((e: Error) => toast.error(e.message));
+                    else dismiss(Number(s.id));
                     toast("Suggestion dismissed — Anvita won't suggest it again");
                   }}
                 >
