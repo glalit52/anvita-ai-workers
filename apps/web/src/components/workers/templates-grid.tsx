@@ -25,10 +25,30 @@ export function TemplatesGrid() {
   const router = useRouter();
   const addWorker = useApp((s) => s.addWorker);
   const owner = useApp((s) => s.profile.name);
-  const templates = useTemplates();
+  const all = useTemplates();
   const [busy, setBusy] = useState<string | null>(null);
+  const [cat, setCat] = useState("All");
+  const [q, setQ] = useState("");
+  const cats = ["All", ...Array.from(new Set(all.map((t) => t.category))).sort()];
+  const needle = q.trim().toLowerCase();
+  const templates = all.filter((t) => (cat === "All" || t.category === cat) && (!needle || `${t.name} ${t.description} ${t.category}`.toLowerCase().includes(needle)));
   return (
-    <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <>
+    <div className="mt-5 flex flex-wrap items-center gap-2">
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search AI Employees — e.g. GST, payroll, phishing" aria-label="Search templates" className="h-9 w-full rounded-lg border border-input bg-card px-3 text-[13px] sm:w-72" />
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Department">
+        {cats.map((c) => (
+          <button key={c} type="button" onClick={() => setCat(c)} aria-pressed={cat === c} className="cursor-pointer">
+            <Badge variant={cat === c ? "primary" : "outline"}>
+              {c}
+              {c !== "All" ? ` ${all.filter((t) => t.category === c).length}` : ""}
+            </Badge>
+          </button>
+        ))}
+      </div>
+    </div>
+    {templates.length === 0 && <p className="mt-6 text-[13px] text-muted-foreground">No templates match.</p>}
+    <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {templates.map((t) => (
         <button
           key={t.id}
@@ -72,5 +92,6 @@ export function TemplatesGrid() {
         </button>
       ))}
     </div>
+    </>
   );
 }
