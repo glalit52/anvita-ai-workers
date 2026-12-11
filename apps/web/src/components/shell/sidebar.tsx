@@ -1,27 +1,28 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronsUpDown, CircleHelp, Plus, Sparkles } from "lucide-react";
+import { ChevronsUpDown, CircleHelp, Plus, ShieldCheck, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
+import { get, isLive, supportSession } from "@/lib/api";
+import { useSuggestions } from "@/lib/suggestions";
 import { Logo } from "@/components/brand/logo";
 import { useApp, useSetting } from "@/lib/store";
 import { useT } from "@/lib/i18n";
-import { workspace } from "@/lib/mock/workspace";
 import { cn } from "@/lib/utils";
 import { buildNav, mainNav, settingsNav, type NavItem } from "./nav";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown";
 import { StatusDot } from "@/components/ui/misc";
 
-import { inbox as seedInbox } from "@/lib/mock/workspace";
-import type { InboxState } from "@/lib/store";
+import type { InboxConversation, InboxState } from "@/lib/store";
 
-function inboxCount(state: InboxState) {
-  return seedInbox.filter((c) => !state[c.id]?.resolved).length;
+function inboxCount(inbox: InboxConversation[], state: InboxState) {
+  return inbox.filter((c) => !state[c.id]?.resolved).length;
 }
 
 function NavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
   const pathname = usePathname();
   const pending = useApp((s) => s.approvals.filter((a) => a.status === "pending").length);
-  const handoffs = useApp((s) => inboxCount(s.inboxState));
+  const handoffs = useApp((s) => inboxCount(s.inbox, s.inboxState));
   const t = useT();
   const active = pathname === item.href || pathname.startsWith(item.href + "/") || (item.href.startsWith("/settings") && pathname.startsWith("/settings"));
   const badge = item.badge === "approvals" ? pending : item.badge === "inbox" ? handoffs : 0;
@@ -30,6 +31,7 @@ function NavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void 
     <Link
       href={item.href}
       onClick={onNavigate}
+      data-tour={item.href}
       className={cn(
         "group flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13.5px] font-medium text-muted-foreground transition-colors hover:bg-card hover:text-foreground",
         active && "bg-card text-foreground shadow-sm ring-1 ring-border",
@@ -48,6 +50,7 @@ function NavLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void 
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const workers = useApp((s) => s.workers);
+  const workspace = useApp((s) => s.workspaceInfo);
   const [wsName] = useSetting("workspace.name", workspace.name);
   const [wsRegion] = useSetting("workspace.region", workspace.region);
   const t = useT();
@@ -122,22 +125,49 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </div>
 
       <div className="mt-auto flex flex-col gap-2">
-        <div className="rounded-xl border border-border bg-card p-3 shadow-sm">
-          <div className="flex items-center gap-2 text-[13px] font-medium">
-            <Sparkles className="size-4 text-saffron" /> {t("suggestions.card")}
-          </div>
-          <p className="mt-1 text-[12px] leading-snug text-muted-foreground">{t("suggestions.cardSub")}</p>
-          <Link href="/home#suggestions" onClick={onNavigate} className="mt-2 inline-block text-[12px] font-medium text-primary hover:underline">
-            {t("suggestions.review")}
-          </Link>
-        </div>
+        <SuggestionsCard onNavigate={onNavigate} />
         <nav className="flex flex-col gap-0.5">
           <NavLink item={settingsNav} onNavigate={onNavigate} />
+          <StaffLink onNavigate={onNavigate} />
           <Link href="/help" onClick={onNavigate} className="flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13.5px] font-medium text-muted-foreground hover:bg-card hover:text-foreground">
             <CircleHelp className="size-[17px]" /> {t("nav.help")}
           </Link>
         </nav>
       </div>
     </aside>
+  );
+}
+
+/** Shown only to Anvita platform staff (the API answers 404 for everyone else). */
+function StaffLink({ onNavigate }: { onNavigate?: () => void }) {
+  const [staff, setStaff] = useState(false);
+  useEffect(() => {
+    if (isLive() && !supportSession()) get("/admin/me").then(() => setStaff(true), () => {});
+  }, []);
+  if (!staff) return null;
+  return <NavLink item={{ href: "/admin", tkey: "nav.admin", label: "Platform console", icon: ShieldCheck }} onNavigate={onNavigate} />;
+}
+
+/** "N automations suggested": live counts from the API; sample text in demo mode. */
+function SuggestionsCard({ onNavigate }: { onNavigate?: () => void }) {
+  const t = useT();
+  const items = useSuggestions((s) => s.items);
+  const load = useSuggestions((s) => s.load);
+  const [live, setLive] = useState(false);
+  useEffect(() => {
+    setLive(isLive());
+    void load();
+  }, [load]);
+  if (live && !items?.length) return null;
+  return (
+    <div className="rounded-xl border border-border bg-card p-3 shadow-sm" data-testid="suggestions-card">
+      <div className="flex items-center gap-2 text-[13px] font-medium">
+        <Sparkles className="size-4 text-saffron" /> {live ? `${items!.length} automation${items!.length === 1 ? "" : "s"} suggested` : t("suggestions.card")}
+      </div>
+      <p className="mt-1 text-[12px] leading-snug text-muted-foreground">{live ? "Anvita noticed requests your team keeps repeating." : t("suggestions.cardSub")}</p>
+      <Link href="/home#suggestions" onClick={onNavigate} className="mt-2 inline-block text-[12px] font-medium text-primary hover:underline">
+        {t("suggestions.review")}
+      </Link>
+    </div>
   );
 }
