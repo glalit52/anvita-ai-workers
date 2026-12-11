@@ -36,6 +36,7 @@ type Decision = "approved" | "rejected";
 type WorkerStatus = Worker["status"];
 export type InboxState = Record<string, { taken?: boolean; resolved?: boolean; notes?: string; replies?: { text: string; time: string }[] }>;
 
+import { packById, packKey, packPolicyName } from "./mock/packs";
 const uid = (p = "") => `${p}${Math.random().toString(36).slice(2, 9)}`;
 export function nowTime() {
   const d = new Date();
@@ -133,6 +134,9 @@ interface Actions {
   addSkill: (s: Pick<Skill, "name" | "description" | "tools">) => void;
   removeSkill: (id: string) => void;
   togglePack: (name: string) => void;
+  /** Install a domain pack: adds its guardrail policies (skipping existing ones) and skills. */
+  installDomainPack: (id: string) => { policiesAdded: number; skillsAdded: number };
+  uninstallDomainPack: (id: string) => void;
   // misc
   addCredits: (n: number) => void;
   buyCredits: (n: number) => void;
@@ -365,6 +369,26 @@ export const useApp = create<Data & Actions>()(
         addSkill: (sk) => set((s) => ({ skills: [{ ...sk, id: uid("sk"), author: "user", uses: 0 }, ...s.skills] })),
         removeSkill: (id) => set((s) => ({ skills: s.skills.filter((x) => x.id !== id) })),
         togglePack: (name) => set((s) => ({ installedPacks: s.installedPacks.includes(name) ? s.installedPacks.filter((p) => p !== name) : [...s.installedPacks, name] })),
+        installDomainPack: (id) => {
+          const p = packById[id];
+          if (!p) return { policiesAdded: 0, skillsAdded: 0 };
+          const s0 = get();
+          const fresh = p.policies.filter((x) => !s0.policies.some((e) => e.name === packPolicyName(p, x.name)));
+          set((s) => ({
+            policies: [...s.policies, ...fresh.map((x) => ({ id: uid("p"), name: packPolicyName(p, x.name), appliesTo: x.appliesTo, condition: x.condition, effect: x.effect, approvers: x.approvers, enabled: true, hits30d: 0 }))],
+            skills: [...p.skills.map((sk) => ({ ...sk, id: uid("sk"), author: "pack" as const, pack: packKey(id), uses: 0 })), ...s.skills.filter((sk) => sk.pack !== packKey(id))],
+            installedPacks: [...s.installedPacks.filter((x) => x !== packKey(id)), packKey(id)],
+          }));
+          log("pack.installed", p.name);
+          return { policiesAdded: fresh.length, skillsAdded: p.skills.length };
+        },
+        uninstallDomainPack: (id) => {
+          const p = packById[id];
+          if (!p) return;
+          const names = new Set(p.policies.map((x) => packPolicyName(p, x.name)));
+          set((s) => ({ policies: s.policies.filter((x) => !names.has(x.name)), skills: s.skills.filter((sk) => sk.pack !== packKey(id)), installedPacks: s.installedPacks.filter((x) => x !== packKey(id)) }));
+          log("pack.uninstalled", p.name);
+        },
 
         addCredits: (n) => set((s) => ({ creditsUsed: s.creditsUsed + n })),
         buyCredits: (n) => {

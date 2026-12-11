@@ -20,7 +20,11 @@ export type AppCategory =
   | "Commerce"
   | "HR"
   | "Communication"
-  | "Data";
+  | "Data"
+  | "Security"
+  | "Compliance"
+  | "Healthcare"
+  | "Legal";
 
 export interface AppDef {
   id: string;
@@ -355,4 +359,40 @@ export interface EvalCase {
   score: number;
   pass: boolean;
   ms: number;
+}
+
+// ─── Domain packs ("hire a department") ───
+
+export interface PackPolicy {
+  name: string;
+  appliesTo: string;
+  condition: string;
+  effect: "allow" | "approve" | "deny";
+  approvers?: string;
+  why: string;
+}
+
+export interface PackTemplate extends Template {
+  trigger: string;
+  channels: string[];
+  instructions: string;
+  nodes: WorkerNode[];
+  edges: WorkerEdge[];
+  evals: { input: string; expected: string; category?: string }[];
+  sample: Record<string, unknown>;
+}
+
+export interface DomainPack {
+  id: string;
+  name: string;
+  tagline: string;
+  description: string;
+  emoji: string;
+  color: string;
+  buyers: string[];
+  frameworks: string[];
+  guardrails: string[];
+  policies: PackPolicy[];
+  skills: { name: string; description: string; tools: string[] }[];
+  templates: PackTemplate[];
 }

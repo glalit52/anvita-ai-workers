@@ -1,6 +1,7 @@
 import type { AppDef, Connection } from "../types";
+import { packApps } from "./packs";
 
-export const apps: AppDef[] = [
+const coreApps: AppDef[] = [
   { id: "slack", name: "Slack", category: "Communication", color: "#4A154B", glyph: "S", description: "Channels, DMs, files and huddles", provider: "native", popular: true },
   { id: "whatsapp", name: "WhatsApp Business", category: "Communication", color: "#25D366", glyph: "W", description: "Customer messaging via Cloud API", provider: "native", popular: true },
   { id: "teams", name: "Microsoft Teams", category: "Communication", color: "#5059C9", glyph: "T", description: "Chats, channels and meetings", provider: "native" },
@@ -37,6 +38,9 @@ export const apps: AppDef[] = [
   { id: "sandbox", name: "Anvita Computer", category: "Data", color: "#5B4CF0", glyph: "⌘", description: "Runs code, builds files and apps", provider: "native" },
   { id: "delhivery", name: "Delhivery", category: "Commerce", color: "#E12229", glyph: "D", description: "Shipments, tracking and RTO", provider: "mcp" },
 ];
+
+/** Core catalog plus apps introduced by domain packs (FHIR, CrowdStrike, BambooHR, …). */
+export const apps: AppDef[] = [...coreApps, ...packApps.filter((p) => !coreApps.some((a) => a.id === p.id))];
 
 export const appById = Object.fromEntries(apps.map((a) => [a.id, a])) as Record<string, AppDef>;
 

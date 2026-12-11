@@ -1,6 +1,7 @@
 import type { InteractionType, Template, Thread, Worker, WorkerEdge, WorkerNode } from "@/lib/types";
 import { workers as seedWorkers } from "@/lib/mock/workers";
 import { appById } from "@/lib/mock/apps";
+import { packTemplateById } from "@/lib/mock/packs";
 import { clientId } from "@/lib/api";
 
 const uid = () => Math.random().toString(36).slice(2, 8);
@@ -149,6 +150,11 @@ export function workerFromDescription(text: string, owner: string): Worker {
 const templateSeed: Record<string, string> = { "tpl-support": "support", "tpl-report": "growth-report", "tpl-invoice": "invoices", "tpl-it": "it-voice", "tpl-sdr": "sdr", "tpl-onboard": "onboarding" };
 
 export function workerFromTemplate(tpl: Template, owner: string): Worker {
+  // Domain-pack templates carry their full executable graph from the backend catalog.
+  const pack = packTemplateById[tpl.id];
+  if (pack) {
+    return base({ name: tpl.name, description: tpl.description, emoji: tpl.emoji, color: tpl.color, interaction: tpl.interaction, apps: tpl.apps, channels: pack.channels, trigger: pack.trigger, nodes: pack.nodes, edges: pack.edges, createdFrom: "template" }, owner);
+  }
   const seed = seedWorkers.find((w) => w.id === templateSeed[tpl.id]);
   const graph = seed ? { nodes: seed.nodes, edges: seed.edges } : graphFor(tpl.description, tpl.apps, tpl.interaction);
   return base(
